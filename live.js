@@ -18,6 +18,7 @@
     const auth=authSdk.initializeAuth(app,{persistence:authSdk.inMemoryPersistence,popupRedirectResolver:authSdk.browserPopupRedirectResolver});
     const db=dbSdk.getFirestore(app);
     const {doc,collection,onSnapshot,runTransaction,serverTimestamp}=dbSdk;
+    const settings=doc(db,'founderSettings','enrollment');
     const provider=new authSdk.GoogleAuthProvider();
     provider.setCustomParameters({prompt:'select_account'});
     let generation=0,unsubRole,unsubList,session;
@@ -61,31 +62,53 @@
           if(snap.metadata.fromCache){unsubList?.();unsubList=null;offline();return}
           if(!snap.exists()){deny();return}
           if(unsubList)return;
-          unsubList=onSnapshot(collection(db,'vipInvites'),options,result=>{
-            if(seq!==generation||!unsubList)return;
-            if(result.metadata.fromCache){offline();return}
-            if(result.metadata.hasPendingWrites)return;
-            session={user,role};
-            ui.show(result.docs.map(item=>{
-              const data=item.data();
-              return {email:item.id,active:data.active===true,time:data.updatedAt?.toMillis?.()||0,stamp:data.updatedAt};
-            }));
-          },deny);
+          const state=[null,null,null], listeners=[];
+          const stop=()=>listeners.forEach(remove=>remove());unsubList=stop;
+          [collection(db,'vipInvites'),settings,collection(db,'founderSlots')].forEach((ref,index)=>{
+            listeners.push(onSnapshot(ref,options,result=>{
+              if(seq!==generation||unsubList!==stop)return;
+              if(result.metadata.fromCache){state[index]=null;offline();return}
+              if(result.metadata.hasPendingWrites)return;
+              state[index]=result;
+              if(!state.every(Boolean))return;
+              session={user,role};
+              const [invites,program,slots]=state;
+              ui.show(invites.docs.map(item=>{
+                const data=item.data();
+                return {email:item.id,active:data.active===true,founderSlot:data.founderSlot,time:data.updatedAt?.toMillis?.()||0,stamp:data.updatedAt};
+              }),program.exists()?program.data().open===true:null,slots.size);
+            },deny));
+          });
         },deny);
       }catch{deny()}
     });
-    adapter.write=async({email,action,row})=>{
+    adapter.write=async({email,action,row,slot})=>{
+      const setting=action==='Open'||action==='Close';
       const current=session;
-      if(!current||auth.currentUser!==current.user||!ui.valid(email)||email!==email.toLowerCase())throw Error();
-      const ref=doc(db,'vipInvites',email);
+      if(!current||auth.currentUser!==current.user||(!setting&&(!ui.valid(email)||email!==email.toLowerCase())))throw Error();
+      const ref=setting?settings:doc(db,'vipInvites',email);
       await runTransaction(db,async tx=>{
         const admin=await tx.get(current.role);
         if(!admin.exists()||session?.user!==current.user)throw Error();
         const entry=await tx.get(ref);
+        const changed=()=>{throw Object.assign(Error(),{code:'changed'})};
+        const meta={updatedBy:current.user.uid,updatedAt:serverTimestamp()};
+        if(setting){
+          if(action==='Open'?entry.exists():!entry.data()?.open)changed();
+          tx.set(settings,{...meta,open:action==='Open'});return;
+        }
         if(entry.exists()!==!!row||(row&&(entry.data().active!==row.active||!entry.data().updatedAt?.isEqual(row.stamp)))){
           throw Object.assign(Error(),{code:'changed'});
         }
-        if(action==='Remove')tx.delete(ref);
+        if(action==='Founder'){
+          if(!Number.isInteger(slot)||slot<1||slot>20||row?.founderSlot)changed();
+          const place=doc(db,'founderSlots',String(slot));
+          if(!(await tx.get(settings)).data()?.open||(await tx.get(place)).exists())changed();
+          tx.set(place,{member:email});tx.set(ref,{...meta,active:true,founderSlot:slot});
+        }else if(action==='Remove'){
+          if(row?.founderSlot)tx.set(doc(db,'founderSlots',String(row.founderSlot)),{retired:true});
+          tx.delete(ref);
+        }
         else if(['Grant','Restore','Revoke'].includes(action)){
           tx.set(ref,{active:action!=='Revoke',updatedAt:serverTimestamp(),updatedBy:current.user.uid});
         }else throw Error();

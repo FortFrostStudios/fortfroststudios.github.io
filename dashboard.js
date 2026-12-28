@@ -31,21 +31,23 @@
       '<path fill="#ffe9a1" d="M47 20l3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM169 111l3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM166 26l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg></section>'+
       '<section id="gate" class="card"><p class="staffNote">Studio staff only. <a href="support.html#vip-account">Player VIP help →</a></p><div class="emblem">'+icon('lock')+'</div><h2 id="gateTitle">Connecting…</h2><p id="gateText" role="status"></p>'+
       '<button id="enter" class="primary" hidden></button></section>'+
-      '<section id="manage" hidden><form class="card grant" id="grant" novalidate>'+
-      '<div><label for="address">Grant VIP access</label><p id="guidance">'+(demo?'Use an address ending in @example.com.':'Enter the Google email the player will use in the game.')+'</p></div>'+
+      '<section id="manage" hidden>'+
+      '<section class="card founders"><div><h2>'+icon('crown')+' Founding Legends</h2><p id="founderCount"></p><p id="founderNote"></p></div>'+
+      '<button id="switch"></button></section><form class="card grant" id="grant" novalidate>'+
+      '<div><label for="address">Grant VIP access</label><select id="group" aria-label="Access type"><option value="vip">Standard VIP</option><option value="founder" disabled>Founding Legend</option></select><p id="guidance">'+(demo?'Use an address ending in @example.com.':'Enter the Google email the player will use in the game.')+'</p></div>'+
       '<div class="add"><input id="address" aria-describedby="guidance" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="player@example.com" required>'+
       '<button class="primary">'+icon('plus')+'Grant access</button></div></form>'+
       '<p id="notice" role="status" aria-live="polite"></p>'+
       '<section class="card records"><div class="heading"><div><h2>Invitations</h2><span id="summary"></span></div>'+
       '<div class="filters"><label class="search">'+icon('search')+'<input id="query" type="search" autocomplete="off" spellcheck="false" aria-label="Search by email" placeholder="Search by email"></label>'+
-      '<select id="filter" aria-label="Filter invitations"><option value="all">All statuses</option><option value="active">Active</option><option value="revoked">Revoked</option></select></div></div>'+
+      '<select id="filter" aria-label="Filter invitations"><option value="all">All statuses</option><option value="founder">Founders</option><option value="active">Active</option><option value="revoked">Revoked</option></select></div></div>'+
       '<table><thead><tr><th>Player email</th><th>Status</th><th>Last updated</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>'+
       '<p id="empty" hidden></p><footer><span id="range"></span><div id="pager"><button id="prev">Previous</button><button id="next">Next</button></div></footer></section>'+
       '<aside>'+icon('lock')+'<div><b>Keep player emails private.</b> Only add players who requested access. Avoid sharing screenshots or copying the list. Revoke to keep a record, or remove an invitation to delete its email entry. Sign out when finished.</div></aside></section></div>'+
       '<dialog id="confirm" aria-labelledby="action" aria-describedby="person impact"><div class="emblem">'+icon('crown')+'</div><h2 id="action"></h2><p id="person"></p><p id="impact"></p>'+
       '<div class="buttons"><button id="cancel" autofocus>Cancel</button><button id="accept"></button></div></dialog>';
     const pageSize = 10;
-    let data = [], page = 0, pending = null, busy = false, generation = 0;
+    let program=null, used=0, data = [], page = 0, pending = null, busy = false, generation = 0;
     const active = row => row.active ? 'Active' : 'Revoked';
     const cell = (tr,text,kind) => {
       const td=tr.insertCell(); td.className=kind; td.textContent=text; return td;
@@ -54,8 +56,18 @@
       $('notice').textContent=text; $('notice').classList.toggle('error',error);
     }
     function render() {
+      const full=used>=20, enabled=program===true&&!full;
+      $('founderCount').textContent=used+' of 20 spots used · '+(full?'Full':program===null?'Not started':enabled?'Open':'Closed');
+      $('founderNote').textContent=full||program===false?'No more titles can be granted. Current members keep their benefits.':'For the first 20 adult testers. Check the address carefully. Titles cannot be transferred.';
+      $('switch').hidden=full||program===false;
+      $('switch').disabled=busy;
+      $('switch').textContent=enabled?'Close enrolment':'Open enrolment';
+      $('group').options[1].disabled=!enabled;
+      $('group').options[1].textContent=enabled?'Founding Legend #'+(used+1):'Founding Legend';
+      $('group').disabled=busy;
+      if(!enabled)$('group').value='vip';
       const query=$('query').value.trim().toLowerCase(), filter=$('filter').value;
-      const matches=data.filter(row=>(filter==='all'||active(row).toLowerCase()===filter)&&row.email.includes(query));
+      const matches=data.filter(row=>(filter==='all'||(filter==='founder'&&row.founderSlot)||active(row).toLowerCase()===filter)&&row.email.includes(query));
       page=Math.min(page,Math.max(0,Math.ceil(matches.length/pageSize)-1));
       const start=page*pageSize, end=Math.min(matches.length,start+pageSize);
       const count=data.filter(row=>row.active).length;
@@ -66,11 +78,12 @@
         const email=cell(tr,'','email');
         const avatar=document.createElement('span'); avatar.textContent=row.email[0].toUpperCase(); avatar.setAttribute('aria-hidden','true');
         const label=document.createElement('b'); label.textContent=row.email; email.append(avatar,label);
-        const badge=document.createElement('span'); badge.className='badge '+active(row).toLowerCase(); badge.textContent=active(row);
+        const badge=document.createElement('span'); badge.className='badge '+active(row).toLowerCase(); badge.textContent=row.founderSlot?'★ Founder #'+row.founderSlot:active(row);
+        if(row.founderSlot)badge.classList.add('founder');
         cell(tr,'','status').append(badge);
         cell(tr,row.time?date.format(row.time):'Unknown','time');
         const controls=cell(tr,'','controls');
-        for(const action of [row.active?'Revoke':'Restore','Remove']) {
+        for(const action of row.founderSlot?['Remove']:[row.active?'Revoke':'Restore','Remove']) {
           const button=document.createElement('button');
           button.setAttribute('aria-label',action+' '+row.email);
           if(action==='Remove'){ button.innerHTML=icon('trash'); button.title='Remove invitation';button.className='remove'; }
@@ -93,7 +106,8 @@
     }
     function ask(action,email,row) {
       if(busy||$('manage').hidden)return;
-      pending={action,email,row};
+      const slot=used+1;
+      pending={action,email,row,slot};
       $('action').textContent=action+(action==='Remove'?' invitation?':' VIP access?');
       $('person').textContent=email;
       $('impact').textContent={
@@ -103,6 +117,20 @@
         Remove:'This permanently deletes the invitation, including the email entry. Any active access ends the next time the game checks.'
       }[action];
       $('accept').textContent=action; $('accept').className=['Revoke','Remove'].includes(action)?'danger':'primary';
+      const special={
+        Open:['Open founder enrolment?','Up to 20 titles','You will choose each tester individually. No account gets access until you confirm its address.','Open'],
+        Close:['Close enrolment forever?',used+' of 20 spots used','Unused spots will be locked. Existing founders will keep lifetime VIP and their title. This cannot be undone.','Close forever'],
+        Founder:['Grant Founding Legend #'+slot+'?',email,'This account gets lifetime VIP, a gold frame and the Founding Legend title. Check the Google email. This spot cannot be reassigned.','Grant #'+slot]
+      }[action];
+      if(special){
+        $('action').textContent=special[0]; $('person').textContent=special[1]; $('impact').textContent=special[2]; $('accept').textContent=special[3];
+        if(action==='Close')$('accept').className='danger';
+      }
+      if(action==='Remove'&&row?.founderSlot){
+        $('action').textContent='Erase founder #'+row.founderSlot+'?';
+        $('impact').textContent='Only use this for an account deletion request. Access ends at the next check. This permanently erases both email entries and retires this spot.';
+        $('accept').textContent='Erase and retire';
+      }
       $('confirm').showModal();
     }
     $('cancel').onclick=clearDialog;
@@ -115,13 +143,15 @@
         await adapter.write(operation);
         if(id!==generation)return;
         $('address').value='';
-        message(({Grant:'Access granted.',Restore:'Access restored.',Revoke:'Access revoked.',Remove:'Invitation removed.'})[operation.action]);
+        $('group').value='vip';
+        message(({Open:'Enrolment opened.',Close:'Enrolment closed permanently.',Founder:'Founding Legend granted.',Grant:'Access granted.',Restore:'Access restored.',Revoke:'Access revoked.',Remove:'Invitation removed.'})[operation.action]);
       } catch (error) {
         if(id===generation)message(error.code==='changed'?'The invitation changed. Review its current status and try again.':'Could not confirm this change. Check your connection and permissions before trying again.',true);
       } finally {
         if(id===generation){busy=false;render()}
       }
     };
+    $('switch').onclick=()=>ask(program?'Close':'Open','');
     $('grant').onsubmit=event=>{
       event.preventDefault();
       const field=$('address'), email=field.value.trim().toLowerCase();
@@ -130,6 +160,11 @@
         field.focus();return;
       }
       const row=data.find(r=>r.email===email);
+      if($('group').value==='founder'){
+        if(row?.founderSlot){message('This tester already has a Founding Legend title.');return}
+        if(program!==true||used>=20){message('Founder enrolment is closed.',true);return}
+        ask('Founder',email,row);return;
+      }
       if(row?.active){message('This account already has VIP access.');return}
       ask(row?'Restore':'Grant',email,row);
     };
@@ -137,7 +172,7 @@
     $('prev').onclick=()=>{page--;render()}; $('next').onclick=()=>{page++;render()};
     $('out').onclick=()=>adapter.logout();
     function gate(title,detail,action,signedIn=false) {
-      generation++; clearDialog(); data=[];busy=false;page=0;
+      generation++; clearDialog(); program=null; used=0; $('group').value='vip'; $('founderCount').textContent=''; data=[];busy=false;page=0;
       $('rows').replaceChildren(); $('summary').textContent=$('range').textContent='';
       $('query').value=$('address').value=''; $('filter').value='all';message('');
       $('manage').hidden=true; $('gate').hidden=false;
@@ -146,7 +181,8 @@
       $('enter').textContent=action||'';
       $('enter').onclick=action==='Retry'?()=>location.reload():()=>adapter.login();
     }
-    function show(rows) {
+    function show(rows,state=null,count=0) {
+      program=state;used=count;
       data=rows.slice().sort((a,b)=>b.time-a.time||a.email.localeCompare(b.email));
       $('gate').hidden=true; $('manage').hidden=false; $('out').hidden=false;render();
     }

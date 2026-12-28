@@ -140,3 +140,12 @@ footer{flex-wrap:wrap}
 }
 
 a.brand{color:inherit;text-decoration:none}.staffNote a{color:var(--ice)}#gate .staffNote{margin:0 auto 1rem;line-height:1.6}
+
+.founders{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:20px 24px;margin-bottom:14px;background:linear-gradient(110deg,#292043,#171c38);border-color:#766044}
+.founders h2,.badge.founder{color:#ffdd86}
+.founders p{font-size:14px;margin:4px 0 0}
+.badge.founder{background:#3d2c1f}
+#group{margin:10px 0 4px;max-width:100%}
+#founderCount{font-weight:700;color:white}
+#switch{border-color:#b09351;color:#ffdd86}
+@media(max-width:540px){.founders{padding:17px}.founders button,#group{width:100%}.badge.founder{font-size:11px}}
