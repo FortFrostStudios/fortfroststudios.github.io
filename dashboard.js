@@ -17,7 +17,7 @@
   window.createVipDashboard = function (adapter) {
     const demo = adapter.demo === true;
     $('vip').innerHTML =
-      '<header><div class="wrap"><div class="brand"><img width="42" height="42" src="shield.svg" alt="">Fort Frost <span>Studios</span></div>'+
+      '<header><div class="wrap"><a class="brand" href="index.html" aria-label="Fort Frost Studios home"><img width="42" height="42" src="shield.svg" alt="">Fort Frost <span>Studios</span></a>'+
       '<div class="account"><strong class="mode '+(demo?'sandbox':'')+'">'+(demo?'Offline demo':'Production')+'</strong>'+
       '<button class="quiet" id="out" hidden>'+icon('exit')+'Sign out</button></div></div></header>'+
       '<div class="wrap"><section class="hero"><div class="eyebrow">Blast Legends <span> / </span> Studio tools</div>'+
@@ -29,7 +29,7 @@
       '<path fill="#fa952c" d="M52 61 87 76 69 108ZM168 61 133 76 151 108ZM88 76 110 108H69ZM132 76 110 108H151Z"/>'+
       '<path fill="#fff6b6" d="M110 36 88 76 110 58 132 76Z"/><path fill="#5b35af" stroke="#fff2b1" stroke-width="3" d="M110 65 121 81 110 97 99 81Z"/>'+
       '<path fill="#ffe9a1" d="M47 20l3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM169 111l3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM166 26l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg></section>'+
-      '<section id="gate" class="card"><div class="emblem">'+icon('lock')+'</div><h2 id="gateTitle">Connecting…</h2><p id="gateText" role="status"></p>'+
+      '<section id="gate" class="card"><p class="staffNote">Studio staff only. <a href="support.html#vip-account">Player VIP help →</a></p><div class="emblem">'+icon('lock')+'</div><h2 id="gateTitle">Connecting…</h2><p id="gateText" role="status"></p>'+
       '<button id="enter" class="primary" hidden></button></section>'+
       '<section id="manage" hidden><form class="card grant" id="grant" novalidate>'+
       '<div><label for="address">Grant VIP access</label><p id="guidance">'+(demo?'Use an address ending in @example.com.':'Enter the Google email the player will use in the game.')+'</p></div>'+

@@ -138,3 +138,5 @@ header .wrap{position:relative;min-height:74px}
 .controls button{font-size:12px}
 footer{flex-wrap:wrap}
 }
+
+a.brand{color:inherit;text-decoration:none}.staffNote a{color:var(--ice)}#gate .staffNote{margin:0 auto 1rem;line-height:1.6}
